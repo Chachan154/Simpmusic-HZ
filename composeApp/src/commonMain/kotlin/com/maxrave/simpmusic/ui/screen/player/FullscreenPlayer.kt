@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -35,6 +37,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
@@ -60,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.maxrave.common.Config.MAIN_PLAYER
+import com.maxrave.domain.data.player.TuningFrequency
+import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.simpmusic.expect.ui.MediaPlayerViewWithSubtitle
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.artworkScrimBrush
@@ -370,6 +375,7 @@ fun FullscreenPlayer(
                                 }
                             },
                             actions = {
+                                TuningFrequencyQuickButton()
                                 RippleIconButton(
                                     SimpIcons.MoreVert,
                                 ) {
@@ -801,6 +807,57 @@ fun FullscreenPlayer(
                     artist = artist,
                     sharedViewModel = sharedViewModel,
                     onDismiss = { findLyricsFor = null },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TuningFrequencyQuickButton() {
+    val dataStoreManager: DataStoreManager = koinInject()
+    val enabledFlow = remember(dataStoreManager) { dataStoreManager.getString(TuningFrequency.ENABLED_KEY) }
+    val selectedHzFlow = remember(dataStoreManager) { dataStoreManager.getString(TuningFrequency.SELECTED_HZ_KEY) }
+    val enabledValue by enabledFlow.collectAsStateWithLifecycle(initialValue = "false")
+    val selectedHzValue by selectedHzFlow.collectAsStateWithLifecycle(initialValue = TuningFrequency.DEFAULT_HZ.toString())
+    val enabled = enabledValue == "true"
+    val selectedHz = selectedHzValue?.toIntOrNull() ?: TuningFrequency.DEFAULT_HZ
+    var expanded by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(
+                text = if (enabled) "${selectedHz} Hz" else "Tono OFF",
+                color = Color.White,
+                style = typo().labelLarge,
+                maxLines = 1,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Desactivar tono") },
+                enabled = enabled,
+                onClick = {
+                    coroutineScope.launch {
+                        dataStoreManager.putString(TuningFrequency.ENABLED_KEY, "false")
+                    }
+                    expanded = false
+                },
+            )
+            TuningFrequency.options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text("${option.hz} Hz · ${option.title}") },
+                    onClick = {
+                        coroutineScope.launch {
+                            dataStoreManager.putString(TuningFrequency.SELECTED_HZ_KEY, option.hz.toString())
+                            dataStoreManager.putString(TuningFrequency.ENABLED_KEY, "true")
+                        }
+                        expanded = false
+                    },
                 )
             }
         }
