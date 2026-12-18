@@ -233,6 +233,10 @@ class SettingsViewModel(
     val crossfadeDjMode: StateFlow<Boolean> = _crossfadeDjMode
     private val _crossfadeSkipAlbum = MutableStateFlow<Boolean>(false)
     val crossfadeSkipAlbum: StateFlow<Boolean> = _crossfadeSkipAlbum
+    private val _tuningEnabled = MutableStateFlow(false)
+    val tuningEnabled: StateFlow<Boolean> = _tuningEnabled
+    private val _tuningHz = MutableStateFlow(com.maxrave.domain.data.player.TuningFrequency.DEFAULT_HZ)
+    val tuningHz: StateFlow<Int> = _tuningHz
     private val _autoDownloadLikedSongs = MutableStateFlow<Boolean>(false)
     val autoDownloadLikedSongs: StateFlow<Boolean> = _autoDownloadLikedSongs
     private val _smartDownloadsEnabled = MutableStateFlow<Boolean>(false)
@@ -408,6 +412,16 @@ class SettingsViewModel(
         getRadioAudioOnly()
         getSkipAiArtists()
         viewModelScope.launch { dataStoreManager.skipDislikedSongs.collect { _skipDislikedSongs.value = it } }
+        viewModelScope.launch {
+            dataStoreManager.getString(com.maxrave.domain.data.player.TuningFrequency.ENABLED_KEY).collect {
+                _tuningEnabled.value = it == "true"
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(com.maxrave.domain.data.player.TuningFrequency.SELECTED_HZ_KEY).collect {
+                _tuningHz.value = it?.toIntOrNull() ?: com.maxrave.domain.data.player.TuningFrequency.DEFAULT_HZ
+            }
+        }
         viewModelScope.launch { dataStoreManager.youtubeTranscriptForVideos.collect { _youtubeTranscriptForVideos.value = it } }
         viewModelScope.launch { dataStoreManager.youtubeAutoCaptions.collect { _youtubeAutoCaptions.value = it } }
         viewModelScope.launch { dataStoreManager.pauseWhenMuted.collect { _pauseWhenMuted.value = it } }
@@ -591,6 +605,25 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setCombineLocalAndYouTubeLiked(combine)
             getCombineLocalAndYouTubeLiked()
+        }
+    }
+
+    fun setTuningEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(
+                com.maxrave.domain.data.player.TuningFrequency.ENABLED_KEY,
+                enabled.toString(),
+            )
+        }
+    }
+
+    fun setTuningHz(hz: Int) {
+        if (com.maxrave.domain.data.player.TuningFrequency.options.none { it.hz == hz }) return
+        viewModelScope.launch {
+            dataStoreManager.putString(
+                com.maxrave.domain.data.player.TuningFrequency.SELECTED_HZ_KEY,
+                hz.toString(),
+            )
         }
     }
 

@@ -1533,10 +1533,22 @@ fun NowPlayingBottomSheet(
     if (changePlaybackSpeedPitch) {
         val playbackSpeed by dataStoreManager.playbackSpeed.collectAsState(1f)
         val pitch by dataStoreManager.pitch.collectAsState(0)
+        val tuningEnabled by dataStoreManager.getString(com.maxrave.domain.data.player.TuningFrequency.ENABLED_KEY)
+            .collectAsState("false")
+        val tuningHzText by dataStoreManager.getString(com.maxrave.domain.data.player.TuningFrequency.SELECTED_HZ_KEY)
+            .collectAsState("440")
         PlaybackSpeedPitchBottomSheet(
             onDismiss = { changePlaybackSpeedPitch = false },
             playbackSpeed = playbackSpeed,
             pitch = pitch,
+            tuningEnabled = tuningEnabled == "true",
+            tuningHz = tuningHzText?.toIntOrNull() ?: 440,
+            onTuningChange = { enabled, hz ->
+                coroutineScope.launch {
+                    dataStoreManager.putString(com.maxrave.domain.data.player.TuningFrequency.ENABLED_KEY, enabled.toString())
+                    dataStoreManager.putString(com.maxrave.domain.data.player.TuningFrequency.SELECTED_HZ_KEY, hz.toString())
+                }
+            },
         ) { speed, p ->
             viewModel.onUIEvent(
                 NowPlayingBottomSheetUIEvent.ChangePlaybackSpeedPitch(
@@ -2400,6 +2412,9 @@ fun PlaybackSpeedPitchBottomSheet(
     onDismiss: () -> Unit,
     playbackSpeed: Float,
     pitch: Int,
+    tuningEnabled: Boolean,
+    tuningHz: Int,
+    onTuningChange: (enabled: Boolean, hz: Int) -> Unit,
     onSet: (playbackSpeed: Float, pitch: Int) -> Unit,
 ) {
     val modelBottomSheetState =
@@ -2524,6 +2539,45 @@ fun PlaybackSpeedPitchBottomSheet(
                             )
                         }
                     }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Frecuencia de tono",
+                            style = typo().titleSmall,
+                            color = rememberSurfaceDarkColors().subtitle,
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = tuningEnabled,
+                            onCheckedChange = { onTuningChange(it, tuningHz) },
+                        )
+                    }
+                    Text(
+                        text = com.maxrave.domain.data.player.TuningFrequency.options
+                            .firstOrNull { it.hz == tuningHz }
+                            ?.let { "${it.hz} Hz · ${it.title}" }
+                            ?: "440 Hz · Estándar de referencia",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val options = com.maxrave.domain.data.player.TuningFrequency.options
+                                val nextIndex = ((options.indexOfFirst { it.hz == tuningHz } + 1).coerceAtLeast(0)) % options.size
+                                onTuningChange(tuningEnabled, options[nextIndex].hz)
+                            }
+                            .padding(vertical = 8.dp),
+                        style = typo().bodySmall,
+                        color = rememberSurfaceDarkColors().subtitle,
+                    )
+                    Text(
+                        text = "Toca la frecuencia para cambiar. Las afirmaciones terapéuticas no están demostradas.",
+                        style = typo().labelSmall,
+                        color = rememberSurfaceDarkColors().subtitle,
+                    )
                 }
                 EndOfModalBottomSheet()
             }

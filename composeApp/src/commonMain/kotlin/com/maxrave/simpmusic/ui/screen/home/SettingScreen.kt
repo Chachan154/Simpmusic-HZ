@@ -793,6 +793,8 @@ fun SettingScreen(
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
+    val tuningEnabled by viewModel.tuningEnabled.collectAsStateWithLifecycle()
+    val tuningHz by viewModel.tuningHz.collectAsStateWithLifecycle()
     val crossfadeDuration by viewModel.crossfadeDuration.collectAsStateWithLifecycle()
     val crossfadeDjMode by viewModel.crossfadeDjMode.collectAsStateWithLifecycle()
     val crossfadeSkipAlbum by viewModel.crossfadeSkipAlbum.collectAsStateWithLifecycle()
@@ -1992,6 +1994,38 @@ fun SettingScreen(
                             title = stringResource(Res.string.kill_service_on_exit),
                             subtitle = stringResource(Res.string.kill_service_on_exit_description),
                             switch = (killServiceOnExit to { viewModel.setKillServiceOnExit(it) }),
+                        )
+                    }
+                    SettingItem(
+                        title = "Frecuencia de tono",
+                        subtitle = "Cambia el tono sin cambiar la velocidad. La evidencia de efectos terapéuticos es limitada.",
+                        switch = (tuningEnabled to { viewModel.setTuningEnabled(it) }),
+                    )
+                    AnimatedVisibility(visible = tuningEnabled) {
+                        SettingItem(
+                            title = "Ajuste seleccionado",
+                            subtitle = com.maxrave.domain.data.player.TuningFrequency.options
+                                .firstOrNull { it.hz == tuningHz }
+                                ?.let { "${it.hz} Hz · ${it.title}" } ?: "440 Hz · Estándar de referencia",
+                            onClick = {
+                                val options = com.maxrave.domain.data.player.TuningFrequency.options
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = "Frecuencia de tono",
+                                        selectOne = SettingAlertState.SelectData(
+                                            listSelect = options.map { option ->
+                                                (option.hz == tuningHz) to "${option.hz} Hz · ${option.title}"
+                                            },
+                                        ),
+                                        confirm = runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            options.firstOrNull { "${it.hz} Hz · ${it.title}" == selected }
+                                                ?.let { viewModel.setTuningHz(it.hz) }
+                                        },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
                         )
                     }
                     // Crossfade (all platforms)
