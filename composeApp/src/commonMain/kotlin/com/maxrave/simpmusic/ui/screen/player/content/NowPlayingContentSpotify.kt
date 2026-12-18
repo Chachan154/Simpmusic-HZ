@@ -50,6 +50,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +76,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -102,6 +105,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kmpalette.rememberPaletteState
 import com.maxrave.common.Config.MAIN_PLAYER
+import com.maxrave.domain.data.player.TuningFrequency
+import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.MediaPlayerView
@@ -155,6 +160,7 @@ import com.maxrave.simpmusic.ui.theme.overlay
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.UIEvent
+import org.koin.compose.koinInject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -900,6 +906,7 @@ fun NowPlayingContentSpotify(
                         }
                     },
                     actions = {
+                        NowPlayingTuningFrequencyButton()
                         IconButton(onClick = {
                             actions.onShowMoreSheet()
                         }) {
@@ -2125,3 +2132,52 @@ internal fun ColumnScope.SpotifyPlaybackControls(
         actions.onUIEvent(it)
     }
 }
+
+@Composable
+private fun NowPlayingTuningFrequencyButton() {
+    val dataStoreManager: DataStoreManager = koinInject()
+    val enabledFlow = remember(dataStoreManager) { dataStoreManager.getString(TuningFrequency.ENABLED_KEY) }
+    val selectedHzFlow = remember(dataStoreManager) { dataStoreManager.getString(TuningFrequency.SELECTED_HZ_KEY) }
+    val enabledValue by enabledFlow.collectAsStateWithLifecycle(initialValue = "false")
+    val selectedHzValue by selectedHzFlow.collectAsStateWithLifecycle(initialValue = TuningFrequency.DEFAULT_HZ.toString())
+    val enabled = enabledValue == "true"
+    val selectedHz = selectedHzValue?.toIntOrNull() ?: TuningFrequency.DEFAULT_HZ
+    var expanded by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(
+                text = if (enabled) "${selectedHz} Hz" else "Tono OFF",
+                color = Color.White,
+                style = typo().labelLarge,
+                maxLines = 1,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Desactivar tono") },
+                enabled = enabled,
+                onClick = {
+                    coroutineScope.launch {
+                        dataStoreManager.putString(TuningFrequency.ENABLED_KEY, "false")
+                    }
+                    expanded = false
+                },
+            )
+            TuningFrequency.options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text("${option.hz} Hz · ${option.title}") },
+                    onClick = {
+                        coroutineScope.launch {
+                            dataStoreManager.putString(TuningFrequency.SELECTED_HZ_KEY, option.hz.toString())
+                            dataStoreManager.putString(TuningFrequency.ENABLED_KEY, "true")
+                        }
+                        expanded = false
+                    },
+                )
+            }
+        }
